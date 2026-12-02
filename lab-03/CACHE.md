@@ -1,6 +1,5 @@
 # Cache
 
-- **Cold:** 114s (1m 54s; Docker build 14s, 0% cached) — https://github.com/AnnaaKorzhenko/catshop-cicd/actions/runs/46973062719
+- **Cold:** 159s (2m 39s; Docker build 59s, 6% cached) — https://github.com/AnnaaKorzhenko/catshop-cicd/actions/runs/46979009184
 - **Warm:** 93s (1m 33s; Docker build 3s, 47% cached) — https://github.com/AnnaaKorzhenko/catshop-cicd/actions/runs/46975073580
-- **Saving:** 21s overall (18%), 11s on the Docker build (79%).
-
+- **Delta:** saved 66s overall (42% faster), saved 56s on the Docker build (95% faster).
