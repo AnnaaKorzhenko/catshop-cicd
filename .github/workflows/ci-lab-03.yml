@@ -1,0 +1,42 @@
+name: ci-lab-03
+
+on:
+  push:
+    branches:
+      - lab-03
+      - main
+    paths:
+      - "lab-03/**"
+      - ".github/workflows/ci-lab-03.yml"
+      - ".github/workflows/_build-and-test.yml"
+      - ".github/actions/**"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "lab-03/**"
+      - ".github/workflows/ci-lab-03.yml"
+      - ".github/workflows/_build-and-test.yml"
+      - ".github/actions/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/_build-and-test.yml
+    with:
+      working-directory: lab-03
+      python-version: "3.12"
+      push: ${{ github.event_name != 'pull_request' }}
+
+  report:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - run: |
+          echo "Received digest: ${{ needs.build.outputs.digest }}"
+          echo "Received digest: \`${{ needs.build.outputs.digest }}\`" >> "$GITHUB_STEP_SUMMARY"
