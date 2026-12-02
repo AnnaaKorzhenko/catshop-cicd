@@ -1,0 +1,1 @@
+ghcr.io/annaakorzhenko/catshop-cicd@sha256:e7e6b384d402d1d86571a703c8417cd2ca7195d4cb88d8b5721399c0c0758b2f

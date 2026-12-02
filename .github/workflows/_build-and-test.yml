@@ -26,6 +26,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-${{ hashFiles(format('{0}/requirements*.txt', inputs.working-directory)) }}
+          restore-keys: |
+            ${{ runner.os }}-pip-
+
       - uses: ./.github/actions/setup-python-env
         with:
           python-version: ${{ inputs.python-version }}
@@ -64,6 +71,8 @@ jobs:
           push: ${{ inputs.push }}
           tags: ${{ steps.meta.outputs.image }}:${{ github.sha }}
           labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
       - id: ref
         run: |
