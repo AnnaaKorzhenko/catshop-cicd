@@ -44,8 +44,6 @@ jobs:
       # Empty on a push or a pull request, where `auto` is right. Set only when
       # you start the run yourself and want to say which.
       mode: ${{ inputs.mode || 'auto' }}
-      drift_check: true
-      destroy: true
 
   config:
     name: "section · config"
