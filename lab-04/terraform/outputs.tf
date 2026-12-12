@@ -1,5 +1,5 @@
 output "url" {
-  value = "http://${var.bind_ip}:${var.port}"
+  value = var.public_url != "" ? trimsuffix(var.public_url, "/") : "http://${var.bind_ip}:${var.port}"
 }
 
 output "backends" {

@@ -12,6 +12,11 @@ variable "bind_ip" {
   default = "127.0.0.1"
 }
 
+variable "public_url" {
+  type    = string
+  default = ""
+}
+
 variable "name" {
   type    = string
   default = "catshop"
