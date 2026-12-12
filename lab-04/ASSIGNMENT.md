@@ -2,9 +2,10 @@
 
 **Two sections, plus bonuses. Due Friday 12 December, 23:59 Kyiv.** After that, 80% maximum.
 
-This lab runs on a **real server**, at a real URL, with your state in a real backend. It costs you
-nothing: you are given an account on the course server, and the state backend has a free tier. No
-cloud account, no card, no bill — and no application of your own yet either. That is the next lab.
+This lab runs on a **real server**, at a real URL, with your state in a real remote backend. It
+costs you nothing and there is nothing to sign up for: you are given an account on the course
+server, and the state backend is the course's own, on that same server. No cloud account, no card,
+no bill, no third-party login — and no application of your own yet either. That is the next lab.
 This one is about the place the application will live: a database, two copies of a web server and a
 proxy in front of them, all written down instead of clicked.
 
@@ -21,22 +22,17 @@ there means you are not on the roster yet, which is not something you can fix fr
 
 ---
 
-## Before anything else — three one-time steps
+## Before anything else — nothing
 
-| step | where | what to do |
-|---|---|---|
-| 1 | [app.terraform.io](https://app.terraform.io) | sign up (free), then **Account settings → Tokens → Create an API token**. A *user* token: an organization token cannot run a plan |
-| 2 | your repository | variable `TF_CLOUD_ORGANIZATION` = your HCP organization · secret `TF_API_TOKEN` = that token |
-| 3 | your HCP workspace | create `lab-04`, and set **Execution Mode: Local** |
-
-Step 3 is not a formality. The course server is reachable only from inside *your pipeline run*, with
-a certificate that run is issued for one hour. HCP's own runners have neither the route nor the
-certificate, so a workspace left on Remote execution cannot work — and that is exactly what happens
-with a private endpoint behind a VPC at work.
+There is no account to create and no token to paste. **This changed on 8 December**: the lab used
+to start with signing up for HCP Terraform, creating a workspace and storing an API token. HashiCorp
+has an open incident that stops a free-tier account creating an organization at all, so the course
+now runs its own state backend on the same server your stack deploys to. If you already made an HCP
+account for this lab, you can forget it; nothing here uses it.
 
 **The repository must be under your personal account.** The server identifies you from the GitHub
-claim `repository_owner_id`; a repository owned by an organization presents the organization's id
-and is refused.
+claim `repository_owner_id`, and that is also what decides whose state you are allowed to write. A
+repository owned by an organization presents the organization's id and is refused.
 
 ### Your whole workflow file
 
@@ -51,19 +47,23 @@ on:
     paths: ["lab-04/**", ".github/workflows/lab-04.yml"]
   pull_request:
     paths: ["lab-04/**", ".github/workflows/lab-04.yml"]
-  workflow_dispatch:        # your space is wiped after 48 idle hours — this rebuilds it
+  workflow_dispatch:          # run it by hand, from any branch — see below
+    inputs:
+      mode:
+        description: "apply = build it · plan = only say what would change"
+        type: choice
+        options: [apply, plan]
+        default: apply
 
 permissions:
   contents: read
-  id-token: write           # without this there is no token and no certificate
+  id-token: write             # without this there is no token and no certificate
 
 jobs:
   deploy:
     uses: kse-ci-cd-basics-course/catshop-grader/.github/workflows/lab-04-deploy.yml@v1
     with:
-      hcp_org: ${{ vars.TF_CLOUD_ORGANIZATION }}
-    secrets:
-      TF_API_TOKEN: ${{ secrets.TF_API_TOKEN }}
+      mode: ${{ inputs.mode || 'auto' }}
 
   config:
     name: "section · config"
@@ -76,6 +76,28 @@ jobs:
           section: config
           path: lab-04
 ```
+
+**No inputs and no secrets.** There is no `hcp_org`, no `TF_API_TOKEN`, nothing in your repository's
+settings to fill in. Your pipeline proves who it is twice — once for a one-hour certificate to the
+server, once for permission to write your own state — and both are tokens GitHub mints for that run
+and nothing else. If you find yourself wanting an SSH key or a stored token, you have taken a wrong
+turn.
+
+### Running it by hand, from a branch
+
+**Actions → lab 4 → Run workflow.** The branch dropdown is a real choice: a run you start yourself
+**applies**, from whatever branch you picked. Two reasons you will want it:
+
+- your space is collected after **48 idle hours**, and a manual run rebuilds it
+- a `plan` cannot tell you whether nginx actually routes. Sometimes a branch has to be tried for real
+
+One catch, and it is GitHub's rather than ours: a workflow only appears under *Run workflow* if the
+file exists on your **default branch**. So `lab-04.yml` has to reach `main` once — after that you can
+dispatch it against any branch, including one where you are still editing the Terraform.
+
+There is **one space and one state per student**, so applying from a branch replaces whatever `main`
+last deployed. That is deliberate, not a loophole: the lock is what stops two runs doing it at once,
+and finding out what the second run says is one of the bonuses.
 
 **Two checks, and that is the whole rubric.** `section · config` reads your files and needs no
 server at all, so it answers in seconds even when the box is busy. `deploy` is the required pair —
@@ -111,7 +133,7 @@ A network, a volume, a **database**, **two copies of a web server from one resou
 **proxy** in front of them. Public images only — you build nothing and you start nothing by hand.
 
 **Write:** `lab-04/terraform/main.tf`, `lab-04/terraform/variables.tf`,
-`lab-04/terraform/outputs.tf`, `lab-04/terraform/backend.tf`, `lab-04/terraform/nginx.conf.tftpl`
+`lab-04/terraform/outputs.tf`, `lab-04/terraform/backend.tf` (section 2), `lab-04/terraform/nginx.conf.tftpl`
 (the proxy's configuration, and the file the grader reads by name — any further templates are
 yours to name)
 
@@ -152,21 +174,43 @@ database has no `ports` block and still works.
 
 **Write:** `lab-04/terraform/backend.tf`, and a `.gitignore` that means it
 
+Terraform's `http` backend is the one that speaks plain REST: five requests — read the state, write
+the state, delete it, take a lock, give it back. The course server answers them at
+`/tfstate/<your-github-login>/<name>`. You write the block; nothing generates it for you.
+
 **Requirements:**
 
-- `backend.tf` declares `cloud {}` — **empty**. Organization and workspace come from the
-  environment, which is what lets one configuration work for everyone. A `backend "local"` block, or
-  no block at all, fails this section
+- `backend.tf` declares **`backend "http"`**. A `backend "local"` block, a `cloud {}` block, or no
+  block at all fails this section
+- `address` is `https://grizik.tech/tfstate/<your-github-login>/lab-04`. Your **login**, over
+  **https**. The login in the path is checked against the roster that your token resolves to, so a
+  classmate's login there is refused — try it once on purpose. Terraform will tell you
+  `invalid auth`, which is a lie of omission: your token is fine and the address is not. The step
+  before `terraform init` prints the server's real sentence, which names the address you should
+  have used. **When a state step fails, read that annotation rather than Terraform's line**
+- `lock_address` and `unlock_address` are set, both to `<address>/lock`. **Leave `lock_address` out
+  and you have no locking at all** — no warning, no error, and two runs can write the same state.
+  That is the single most expensive line to forget in this lab
+- `lock_method = "POST"` and `unlock_method = "DELETE"`. The backend's defaults are the HTTP verbs
+  `LOCK` and `UNLOCK`, which this server answers `405` to and which plenty of corporate proxies
+  refuse outright
+- **no credential anywhere in the file.** No `username`, no `password`. The token is minted per run
+  and arrives as `TF_HTTP_PASSWORD`; a token in `backend.tf` is a committed credential and scores
+  zero
 - **a second `terraform plan` reports no changes.** Graded on the exit code, not on the words "No
   changes." appearing in a log
-- no state file is committed, and `git log` has never seen one. With `cloud {}` there should be
-  nothing to commit — if there is, something is configured wrongly
+- no state file is committed, and `git log` has never seen one
 - `terraform destroy` leaves nothing behind: no container, no network, no volume
 
-**Answer in your pull request:** where your state lives now, and what would have happened on the second run
-if it had lived on the runner · what `terraform destroy` printed.
+**`terraform workspace` does not work here**, and the error will not explain itself. The `http`
+backend is not in the list of backends that support named workspaces — the supported ones are
+AzureRM, Consul, COS, GCS, Kubernetes, Local, OSS, Postgres, Remote and S3. An environment is a
+*different state name* instead, which is what lab 5 will ask you for three of. `terraform workspace
+new dev` answers `workspaces not supported`, and that is the backend telling you the truth.
 
----
+**Answer in your pull request:** where your state lives now, and what would have happened on the second run
+if it had lived on the runner · what `terraform destroy` printed · what the server answered when you
+pointed `address` at somebody else's login, and which part of the system decided that.
 
 ## Bonus · reports, cannot cost you marks
 
@@ -214,13 +258,25 @@ rendered block before and after, and say what `plan` proposed.
 ### + The state is a secret
 
 Your database password is in your state, whether you generated it with `random_password` or passed
-it in. Find it — in HCP a workspace's state is readable in the UI — and say in the pull request who
-else can read it there, and what that means for every password a pipeline ever creates.
+it in. Find it. You have no shell on the server — your certificate runs one command — so you read
+your state the way you would read it against any backend:
+
+```bash
+terraform state pull > state.json
+jq '[.resources[].instances[].attributes | keys] | flatten | unique' state.json
+```
+
+**Print the key names, not the values.** A pipeline log is not a private place, and that is half the
+lesson. Then say in the pull request who else can read those values where they are stored — the
+answer includes at least one person — and what that means for every password a pipeline ever
+creates.
 
 ### + Two applies at once
 
-Start a second run while the first is still applying. Say what the second one said, and which part
-of the system said it. One sentence on what would have happened without it.
+Start a second run while the first is still applying — the manual dispatch above makes this easy,
+and a branch is a fine place to start it from. Say what the second one said, which part of the
+system said it, and where the ID it printed came from. One sentence on what would have happened
+without it.
 
 ### + What this would cost rented
 
