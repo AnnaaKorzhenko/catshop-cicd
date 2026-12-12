@@ -24,7 +24,7 @@ variable "name" {
 
 variable "replicas" {
   type    = number
-  default = 2
+  default = 3
 
   validation {
     condition     = var.replicas >= 2
