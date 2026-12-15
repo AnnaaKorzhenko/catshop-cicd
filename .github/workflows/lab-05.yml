@@ -26,6 +26,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 env:
   TF_IN_AUTOMATION: "1"
   TF_INPUT: "0"
@@ -233,6 +237,9 @@ jobs:
   qa:
     needs: [resolve, integration]
     if: ${{ github.event_name != 'pull_request' }}
+    permissions:
+      contents: read
+      packages: read
     uses: ./.github/workflows/_qa.yml
     with:
       base-url: https://grizik.tech/AnnaaKorzhenko/integration
