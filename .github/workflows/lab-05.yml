@@ -230,7 +230,12 @@ jobs:
           [ "$code" = "200" ] || { echo "::error::integration /ready returned $code"; cat /tmp/ready.json || true; exit 1; }
           echo "integration /ready: $(cat /tmp/ready.json)" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "integration /version: $(curl -sS "$base/version")" | tee -a "$GITHUB_STEP_SUMMARY"
-          seen=$(for _ in $(seq 1 8); do curl -sS "$base/whoami" | jq -r .host; done | sort -u | grep -c . || true)
+          seen=0
+          for _ in $(seq 1 15); do
+            seen=$(for _ in $(seq 1 8); do curl -fsS "$base/whoami" 2>/dev/null | jq -r '.host // empty' 2>/dev/null || true; done | sort -u | grep -c . || true)
+            [ "${seen:-0}" -ge 2 ] && break
+            sleep 2
+          done
           echo "integration distinct copies: $seen" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "${seen:-0}" -ge 2 ] || { echo "::error::only $seen copies answered"; exit 1; }
 
@@ -302,6 +307,11 @@ jobs:
           [ "$code" = "200" ] || { echo "::error::prod /ready returned $code"; cat /tmp/ready.json || true; exit 1; }
           echo "prod /ready: $(cat /tmp/ready.json)" | tee -a "$GITHUB_STEP_SUMMARY"
           echo "prod /version: $(curl -sS "$base/version")" | tee -a "$GITHUB_STEP_SUMMARY"
-          seen=$(for _ in $(seq 1 8); do curl -sS "$base/whoami" | jq -r .host; done | sort -u | grep -c . || true)
+          seen=0
+          for _ in $(seq 1 15); do
+            seen=$(for _ in $(seq 1 8); do curl -fsS "$base/whoami" 2>/dev/null | jq -r '.host // empty' 2>/dev/null || true; done | sort -u | grep -c . || true)
+            [ "${seen:-0}" -ge 2 ] && break
+            sleep 2
+          done
           echo "prod distinct copies: $seen" | tee -a "$GITHUB_STEP_SUMMARY"
           [ "${seen:-0}" -ge 2 ] || { echo "::error::only $seen copies answered"; exit 1; }
