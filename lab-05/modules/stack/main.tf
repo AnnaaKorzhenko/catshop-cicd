@@ -62,13 +62,6 @@ resource "docker_container" "db" {
     "POSTGRES_USER=catshop",
     "POSTGRES_PASSWORD=${var.db_password}",
   ]
-
-  healthcheck {
-    test     = ["CMD-SHELL", "pg_isready -U catshop -d catshop"]
-    interval = "3s"
-    timeout  = "3s"
-    retries  = 20
-  }
 }
 
 resource "docker_container" "app" {
@@ -93,13 +86,6 @@ resource "docker_container" "app" {
     "IMAGE_DIGEST=${var.image}",
     "INSTANCE_ID=catshop-${var.env}-app-${count.index}",
   ]
-
-  healthcheck {
-    test     = ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
-    interval = "5s"
-    timeout  = "3s"
-    retries  = 10
-  }
 
   depends_on = [docker_container.db]
 }
