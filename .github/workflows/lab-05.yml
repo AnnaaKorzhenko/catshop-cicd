@@ -163,6 +163,8 @@ jobs:
           [ "$code" = "200" ] || { echo "::error::edge /health returned $code"; exit 1; }
           prod_code=$(curl -sS -o /dev/null -w '%{http_code}' "$base/prod/health" || true)
           echo "edge /health: 200 | /prod/health before prod deploy: $prod_code" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "=== edge metrics logs (Bonus 5) ==="
+          docker logs catshop-edge --tail 80 2>&1 | grep metrics || true
 
   integration:
     needs: [resolve, edge]
