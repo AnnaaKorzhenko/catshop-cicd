@@ -9,7 +9,7 @@ CI/CD, Infrastructure as Code, and observability pipeline for Catshop (`AnnaaKor
 - `lab-03/` — reusable workflows (`_build-and-test.yml`, `_qa.yml`), composite action, Buildx/pip caches
 - `lab-04/` — Terraform Docker stack with remote locked HTTP state and drift check
 - `lab-05/` — app (`app/`), shared Terraform module (`modules/stack`), three isolated states (`edge`, `envs/integration`, `envs/prod`), live QA (`qa/test_live.py`), `PROMOTION.md`
-- `lab-06/` — PromQL queries (`QUERIES.md`) and local VictoriaMetrics + Grafana stack (`obs/`)
+- `lab-06/` — PromQL queries (`QUERIES.md`), alert rules (`alerts.yml`), and local VictoriaMetrics + Grafana stack (`obs/`)
 
 ## Pipeline (`.github/workflows/lab-05.yml`)
 
