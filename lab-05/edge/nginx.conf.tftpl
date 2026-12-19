@@ -1,15 +1,37 @@
+log_format edge_obs '$remote_addr "$request" $status xff="$http_x_forwarded_for" via="$http_via" proto="$http_x_forwarded_proto"';
+
+map $http_x_request_id $req_id {
+    default $http_x_request_id;
+    ""      $request_id;
+}
+
 server {
     listen 80;
     resolver 127.0.0.11 valid=5s ipv6=off;
+    access_log /dev/stdout edge_obs;
 
-    location ~ /health$ {
+    # Caddy sets X-Forwarded-For on external traffic; loopback scrapes omit it.
+    location ~ ^/(${join("|", envs)})/metrics(/.*)?$ {
+        if ($http_x_forwarded_for != "") {
+            return 403;
+        }
+        set $metrics_env $1;
+        set $upstream_metrics "http://catshop-$metrics_env-proxy:80";
+        rewrite ^/[^/]+/(.*)$ /$1 break;
+        proxy_pass $upstream_metrics;
+        proxy_connect_timeout 2s;
+        proxy_read_timeout    5s;
+    }
+
+    location = /health {
         default_type text/plain;
         return 200 "ok\n";
     }
 
 %{ for env in envs ~}
-    location ^~ /${env}/ {
+    location /${env}/ {
         set $upstream_${env} "http://catshop-${env}-proxy:80";
+        # proxy_pass with a variable does not strip the matched prefix, so rewrite is required.
         rewrite ^/${env}/(.*)$ /$1 break;
         proxy_pass $upstream_${env};
 
@@ -17,7 +39,7 @@ server {
         proxy_set_header X-Real-IP         $remote_addr;
         proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header X-Request-ID      $request_id;
+        proxy_set_header X-Request-ID      $req_id;
 
         proxy_connect_timeout 2s;
         proxy_read_timeout    5s;
